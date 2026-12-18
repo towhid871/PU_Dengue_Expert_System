@@ -1,0 +1,33 @@
+<!doctype html><html lang="{{ lang }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Report {{ p.patient.code }}</title>
+<style>
+*{box-sizing:border-box}body{font-family:"Noto Sans Bengali",Calibri,"Segoe UI",Arial,sans-serif;color:#0e1a35;margin:0;background:#e9edf5}
+.page{width:210mm;min-height:297mm;margin:12px auto;background:#fff;padding:16mm 15mm;box-shadow:0 4px 24px rgba(0,0,0,.15)}
+.bar{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #4f46e5;padding-bottom:10px;margin-bottom:14px}.bar h1{font-size:19px;margin:0}.bar small{color:#6a7898}
+.logo{display:inline-block;background:linear-gradient(135deg,#4f46e5,#06b6d4);color:#fff;font-weight:800;border-radius:10px;padding:8px 10px;margin-right:10px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:#4f46e5;margin:16px 0 6px}table{border-collapse:collapse;width:100%;font-size:12.5px}td,th{border:1px solid #d9e0ee;padding:6px 9px;text-align:left}th{background:#f2f5fb;width:25%}
+.res{display:flex;gap:18px;align-items:center;border:1px solid #d9e0ee;border-radius:12px;padding:10px 14px}.res .gauge{max-width:230px}.big{font-size:26px;font-weight:800}
+.pill{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11.5px;font-weight:700;margin-right:6px}.pos,.high{background:#fde2e2;color:#b91c1c}.neg,.low{background:#d9f5ea;color:#047857}.moderate{background:#fdecc8;color:#92400e}
+ul{margin:4px 0 0;padding-left:18px;font-size:12.5px}li{margin-bottom:4px}.alert-x{padding:6px 10px;border-radius:8px;margin-bottom:5px;font-size:12.5px;background:#fdecc8}.alert-x.critical{background:#fde2e2}.alert-x i{display:none}
+.foot{margin-top:18px;font-size:11px;color:#6a7898;border-top:1px solid #d9e0ee;padding-top:8px}.sign{display:flex;justify-content:space-between;margin-top:34px;font-size:12px}.sign div{border-top:1px solid #0e1a35;width:42%;padding-top:4px;text-align:center}
+.gauge-num{font-size:34px;font-weight:800;fill:#0e1a35}.gauge-lbl{font-size:10px;fill:#6a7898}:root{--track:#e8edf7;--muted:#6a7898}
+.noprint{max-width:210mm;margin:12px auto;display:flex;gap:10px}.noprint button,.noprint a{padding:9px 18px;border-radius:10px;border:0;background:#4f46e5;color:#fff;font-weight:700;cursor:pointer;text-decoration:none}.noprint a{background:#fff;color:#0e1a35;border:1px solid #d9e0ee}
+@media print{body{background:#fff}.page{margin:0;box-shadow:none;width:auto;min-height:0;padding:0}.noprint{display:none}@page{size:A4;margin:14mm}}
+</style></head><body>
+<div class="noprint"><button onclick="window.print()">Print / Save as PDF</button><a href="{{ url_for('result', pid=p.id) }}">Back to result</a></div>
+<div class="page">
+ <div class="bar"><div style="display:flex;align-items:center"><span class="logo">PU</span><div><h1>{{ APP_NAME }}</h1><small>{{ UNIVERSITY }} · Clinical decision-support report</small></div></div><div style="text-align:right"><b>{{ p.patient.code }}</b><br><small>{{ p.created_at|dt }} (BST)</small></div></div>
+ <h2>Patient</h2><table><tr><th>Name</th><td>{{ p.patient.name }}</td><th>Patient ID</th><td>{{ p.patient.code }}</td></tr><tr><th>Age / Gender</th><td>{{ p.age }} years / {{ p.patient.gender }}</td><th>District</th><td>{{ p.district or '—' }}</td></tr></table>
+ <h2>Clinical inputs</h2><table><tr><th>Platelet count</th><td>{{ '{:,.0f}'.format(p.platelet) }} /µL</td><th>WBC count</th><td>{{ '{:,.0f}'.format(p.wbc) }} /µL</td></tr>
+  <tr><th>Fever</th><td>{{ ('Yes, ' ~ p.duration_fever ~ ' day(s)') if p.fever else 'No' }}</td><th>Headache</th><td>{{ 'Yes' if p.headache else 'No' }}</td></tr>
+  <tr><th>Muscle pain</th><td>{{ 'Yes' if p.muscle_pain else 'No' }}</td><th>Skin rash</th><td>{{ 'Yes' if p.rash else 'No' }}</td></tr><tr><th>Vomiting</th><td>{{ 'Yes' if p.vomiting else 'No' }}</td><th></th><td></td></tr></table>
+ <h2>Prediction</h2><div class="res"><div class="gauge">{{ gauge_svg((p.probability*100)|round(1), RISK_COLOR[p.risk]) }}</div><div>
+  <div class="big">{{ 'Uncertain' if p.uncertain else p.label }}</div><div style="margin:6px 0"><span class="pill {{ p.risk|lower }}">{{ p.risk }} risk</span>{% if p.uncertain %}<span class="pill moderate">Low confidence: review manually</span>{% endif %}</div>
+  <div style="font-size:12px;color:#44506e">{{ p.summary }}</div></div></div>
+ <table style="margin-top:8px"><tr><th>Model used</th><td>{{ p.model_name }} (version {{ p.model_version or '—' }})</td></tr>
+  {% for n,v in p.others_d.items() %}<tr><th>{{ n }}</th><td>{{ '%.1f'|format(v.probability*100) }}% · {{ v.label }}</td></tr>{% endfor %}</table>
+ {% if p.confirmed_outcome %}<h2>Laboratory confirmation</h2><table><tr><th>Result</th><td>{{ p.confirmed_outcome }}</td><th>Test</th><td>{{ p.confirmed_method }} · {{ p.confirmed_at|dt }}</td></tr></table>{% endif %}
+ {% if alerts %}<h2>Trend alerts</h2>{% for a in alerts %}<div class="alert-x {{ a.level }}">{{ a.text }}</div>{% endfor %}{% endif %}
+ <h2>Clinical warnings</h2><ul>{% for w in p.warnings_l %}<li>{{ w }}</li>{% endfor %}</ul>
+ <div class="sign"><div>Doctor's signature</div><div>Date</div></div>
+ <div class="foot">Generated by {{ APP_NAME }}, {{ UNIVERSITY }}. This estimate is a decision-support aid and does not replace clinical judgement or laboratory confirmation (NS1 / IgM / PCR).</div>
+</div></body></html>

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Upload #{{ up.id }} · {{ APP_NAME }}{% endblock %}{% block page_title %}Upload review · {{ up.filename }}{% endblock %}
+{% block content %}
+<div class="row g-3 mb-3">
+{% for lbl,val,cls in [('Rows in file',up.rows_total,'g-brand'),('Valid',up.rows_valid,'g-neg'),('Invalid',up.rows_invalid,'g-pos'),('Duplicates / conflicts',up.rows_duplicate,'g-model'),('New usable records',up.rows_new,'g-brand')] %}
+<div class="col-6 col-lg"><div class="card-x stat"><div class="ico {{ cls }}"><i class="bi bi-table"></i></div><div><div class="lbl" style="font-size:.7rem">{{ lbl }}</div><div class="val">{{ val }}</div></div></div></div>{% endfor %}</div>
+
+<div class="card-x mb-3"><h5><i class="bi bi-clipboard2-data me-2" style="color:var(--brand)"></i>External validation of current models</h5>
+{% if up.validation %}<p class="text-muted small">How the current models perform on the {{ up.rows_new }} new records they have never seen (true external validation).</p>
+<div class="table-wrap"><table class="tbl"><thead><tr><th>Model</th><th>Sensitivity</th><th>Specificity</th><th>Accuracy</th><th>AUC</th><th>Missed cases (FN)</th></tr></thead><tbody>
+{% for n,v in up.validation.items() %}<tr><td><b>{{ n }}</b></td><td>{{ '%.1f'|format(v.sensitivity*100) if v.sensitivity is not none else '—' }}%</td><td>{{ '%.1f'|format(v.specificity*100) if v.specificity is not none else '—' }}%</td><td>{{ '%.1f'|format(v.accuracy*100) }}%</td><td>{{ '%.3f'|format(v.auc) if v.auc is not none else '—' }}</td><td>{{ v.false_negatives }}</td></tr>{% endfor %}</tbody></table></div>
+<div class="text-muted small mt-2">If sensitivity here is much lower than on the dashboard, this data differs from the training population — valuable to learn from, but review it carefully.</div>
+{% else %}<p class="text-muted mb-0">Needs at least 10 new valid records to evaluate.</p>{% endif %}</div>
+
+{% if up.errors %}<div class="card-x mb-3"><h5><i class="bi bi-x-octagon me-2" style="color:var(--pos)"></i>Rows rejected (showing first {{ up.errors|length }})</h5><div class="table-wrap" style="max-height:260px"><table class="tbl"><thead><tr><th>Row</th><th>Reason</th></tr></thead><tbody>{% for e in up.errors %}<tr><td>{{ e.row }}</td><td>{{ e.reason }}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
+{% if sample %}<div class="card-x mb-3"><h5>Preview of new records</h5><div class="table-wrap"><table class="tbl"><thead><tr>{% for k in sample[0].keys() %}<th>{{ k }}</th>{% endfor %}</tr></thead><tbody>{% for r in sample %}<tr>{% for v in r.values() %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></div>{% endif %}
+
+<div class="card-x d-flex flex-wrap gap-2 align-items-center"><span class="pill {{ {'staged':'info','merged':'low','discarded':'gray','reverted':'moderate'}[up.status] }}">{{ up.status|capitalize }}</span>
+{% if up.status=='staged' %}
+  {% if current_user.is_admin and up.rows_new %}<form method="post" action="{{ url_for('dataset_merge', uid=up.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-brand"><i class="bi bi-database-add me-1"></i>Add {{ up.rows_new }} records to training dataset</button></form>
+  {% elif not current_user.is_admin %}<span class="text-muted small">Waiting for an administrator to approve this data.</span>{% endif %}
+  <form method="post" action="{{ url_for('dataset_discard', uid=up.id) }}" data-confirm="Discard this upload?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-danger-soft">Discard</button></form>
+{% elif up.status=='merged' %}<span class="text-muted">{{ up.rows_added }} records merged. Go to the dashboard and click <b>Update Learning</b>.</span>{% endif %}
+<a class="btn-ghost ms-auto" href="{{ url_for('datasets') }}">Back</a></div>
+{% endblock %}

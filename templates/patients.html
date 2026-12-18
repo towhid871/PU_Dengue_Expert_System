@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% from "_macros.html" import risk_pill, result_pill, prob_cell, pager, sort_th, chip_row, select_f, range_f %}
+{% block title %}Patients · {{ APP_NAME }}{% endblock %}{% block page_title %}Patients{% endblock %}
+{% block content %}
+<div class="card-x">
+<form method="get" data-autosubmit>
+  <input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="dir" value="{{ dir }}"><input type="hidden" name="per_page" value="{{ pg.per_page }}">
+  <div class="toolbar">
+    <div class="search-box"><i class="bi bi-search"></i><input type="text" name="q" class="form-control" placeholder="Search by patient name or Patient ID…" value="{{ request.args.get('q','') }}" autocomplete="off"><kbd>/</kbd></div>
+    <select name="gender" class="form-select" style="width:auto" data-auto><option value="">Gender: All</option>{% for o in ('Male','Female') %}<option {{ 'selected' if request.args.get('gender')==o }}>{{ o }}</option>{% endfor %}</select>
+    <select name="risk" class="form-select" style="width:auto" data-auto><option value="">Latest risk: All</option>{% for o in ('Low','Moderate','High') %}<option {{ 'selected' if request.args.get('risk')==o }}>{{ o }}</option>{% endfor %}</select>
+    <button type="button" class="btn-ghost" data-toggle-panel="#adv"><i class="bi bi-sliders me-1"></i>Filters</button>
+    <a class="btn-brand" href="{{ url_for('predict') }}"><i class="bi bi-plus-lg me-1"></i>New</a>
+  </div>
+  <div class="filter-panel {{ 'show' if adv_active }}" id="adv"><div class="row g-3">
+    {{ select_f('result','Latest result',['Positive','Negative']) }}
+    <div class="col-6 col-md-3"><label class="form-label">Registered from</label><input type="date" name="date_from" class="form-control" value="{{ request.args.get('date_from','') }}"></div>
+    <div class="col-6 col-md-3"><label class="form-label">Registered to</label><input type="date" name="date_to" class="form-control" value="{{ request.args.get('date_to','') }}"></div>
+    <div class="col-6 col-md-3"><label class="form-label">Min. visits</label><input type="number" min="0" name="visits_min" class="form-control" value="{{ request.args.get('visits_min','') }}"></div>
+    {{ range_f('age','Latest age') }}{{ range_f('prob','Latest probability %') }}
+    <div class="col-12 d-flex gap-2"><button class="btn btn-brand">Apply filters</button><a href="{{ url_for('patients') }}" class="btn-ghost">Reset</a></div></div></div>
+</form>
+{{ chip_row(chips, 'patients') }}
+<div class="table-wrap"><table class="tbl"><thead><tr>
+  {{ sort_th('Patient ID','pid','patients',sort,dir) }}{{ sort_th('Name','name','patients',sort,dir) }}{{ sort_th('Gender','gender','patients',sort,dir) }}{{ sort_th('Age','age','patients',sort,dir) }}
+  {{ sort_th('Visits','visits','patients',sort,dir) }}{{ sort_th('Latest probability','prob','patients',sort,dir) }}<th>Result</th>{{ sort_th('Risk','risk','patients',sort,dir) }}
+  {{ sort_th('Last visit','last','patients',sort,dir) }}{{ sort_th('Registered','registered','patients',sort,dir) }}</tr></thead><tbody>
+{% for r in pg.items %}<tr><td><span class="pid">{{ r.code }}</span></td><td><a href="{{ url_for('patient', pid=r.id) }}"><b>{{ r.name }}</b></a></td><td>{{ r.gender }}</td><td>{{ r.last_age if r.last_age is not none else '—' }}</td><td>{{ r.prediction_count }}</td>
+<td>{% if r.last_probability is not none %}{{ prob_cell(r.last_probability, r.last_risk) }}{% else %}—{% endif %}</td><td>{% if r.last_label %}{{ result_pill(r.last_label) }}{% endif %}</td><td>{% if r.last_risk %}{{ risk_pill(r.last_risk) }}{% endif %}</td>
+<td class="text-muted">{{ r.last_visit_at|dt('%d %b %Y') }}</td><td class="text-muted">{{ r.created_at|dt('%d %b %Y') }}</td></tr>
+{% else %}<tr><td colspan="10"><div class="empty"><i class="bi bi-people"></i>No patients match your filters.</div></td></tr>{% endfor %}</tbody></table></div>
+{{ pager(pg, 'patients') }}</div>
+{% endblock %}

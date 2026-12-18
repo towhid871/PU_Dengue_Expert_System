@@ -1,0 +1,36 @@
+{% extends "base.html" %}{% from "_macros.html" import pager, conf_pill, result_pill %}
+{% block title %}Live Accuracy · {{ APP_NAME }}{% endblock %}{% block page_title %}Live Accuracy{% endblock %}
+{% block content %}
+{% set o = stats.overall %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3"><div class="card-x stat"><div class="ico g-brand"><i class="bi bi-patch-check-fill"></i></div><div><div class="lbl">Confirmed cases</div><div class="val">{{ confirmed }}</div><div class="sub">of {{ total }} predictions{% if total %} ({{ (confirmed/total*100)|round(0)|int }}%){% endif %}</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card-x stat"><div class="ico g-neg"><i class="bi bi-bullseye"></i></div><div><div class="lbl">Sensitivity</div><div class="val">{{ o.sensitivity if o.sensitivity is not none else '—' }}{{ '%' if o.sensitivity is not none }}</div><div class="sub">{% if o.sens_ci[0] is not none %}95% CI {{ o.sens_ci[0] }}–{{ o.sens_ci[1] }}%{% else %}needs confirmed positives{% endif %}</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card-x stat"><div class="ico g-model"><i class="bi bi-shield-check"></i></div><div><div class="lbl">Specificity</div><div class="val">{{ o.specificity if o.specificity is not none else '—' }}{{ '%' if o.specificity is not none }}</div><div class="sub">{% if o.spec_ci[0] is not none %}95% CI {{ o.spec_ci[0] }}–{{ o.spec_ci[1] }}%{% else %}needs confirmed negatives{% endif %}</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card-x stat"><div class="ico g-pos"><i class="bi bi-exclamation-triangle-fill"></i></div><div><div class="lbl">Missed cases (FN)</div><div class="val">{{ o.fn }}</div><div class="sub">{{ o.fp }} false alarm(s) (FP)</div></div></div></div>
+</div>
+{% if confirmed == 0 %}
+<div class="card-x"><div class="empty"><i class="bi bi-patch-check"></i><b>No confirmed results yet.</b><br>Open a prediction and record the NS1 / IgM / PCR result. Accuracy is then measured on real outcomes.<br><br><a class="btn btn-brand" href="{{ url_for('history', confirmed='pending') }}">Predictions awaiting confirmation ({{ pending }})</a></div></div>
+{% else %}
+{% if confirmed < 30 %}<div class="alert-x warning"><i class="bi bi-exclamation-triangle-fill"></i><span>Only {{ confirmed }} confirmed case(s): the figures are unstable, see the wide confidence intervals. Interpret with caution.</span></div>{% endif %}
+<div class="row g-3 mb-3">
+  <div class="col-lg-5"><div class="card-x h-100"><h5>Confusion matrix</h5>
+    <table class="tbl"><thead><tr><th></th><th>Lab: Positive</th><th>Lab: Negative</th></tr></thead><tbody>
+      <tr><td><b>Predicted Positive</b></td><td><span class="pill neg">TP {{ o.tp }}</span></td><td><span class="pill moderate">FP {{ o.fp }}</span></td></tr>
+      <tr><td><b>Predicted Negative</b></td><td><span class="pill high">FN {{ o.fn }}</span></td><td><span class="pill neg">TN {{ o.tn }}</span></td></tr></tbody></table>
+    <div class="kv mt-3"><div><span>Accuracy</span><b>{{ o.accuracy }}%</b></div><div><span>Precision (PPV)</span><b>{{ o.ppv if o.ppv is not none else '—' }}{{ '%' if o.ppv is not none }}</b></div><div><span>NPV</span><b>{{ o.npv if o.npv is not none else '—' }}{{ '%' if o.npv is not none }}</b></div></div>
+    {% if stats.uncertain.n %}<div class="text-muted small mt-3">Of {{ stats.uncertain.n }} confirmed case(s) flagged “Uncertain”, {{ stats.uncertain.correct }} were still predicted correctly.</div>{% endif %}</div></div>
+  <div class="col-lg-7"><div class="card-x h-100"><h5>Each model on the same confirmed cases</h5><div class="table-wrap"><table class="tbl"><thead><tr><th>Model</th><th>Cases</th><th>Sensitivity</th><th>Specificity</th><th>Accuracy</th><th>Missed (FN)</th></tr></thead><tbody>
+    {% for name, m in stats.per_model.items() %}<tr><td><b>{{ name }}</b></td><td>{{ m.n }}</td><td>{{ m.sensitivity if m.sensitivity is not none else '—' }}{{ '%' if m.sensitivity is not none }}</td><td>{{ m.specificity if m.specificity is not none else '—' }}{{ '%' if m.specificity is not none }}</td><td>{{ m.accuracy }}%</td><td>{{ m.fn }}</td></tr>{% endfor %}</tbody></table></div>
+    <div class="text-muted small mt-2">Each model's own prediction at the time is compared with the laboratory result.</div></div></div>
+</div>
+{% if missed %}<div class="card-x mb-3"><h5><i class="bi bi-exclamation-octagon-fill me-2" style="color:var(--pos)"></i>Missed cases (predicted Negative, lab Positive)</h5>
+  {% for r in missed %}<a href="{{ url_for('result', pid=r.id) }}" class="d-flex justify-content-between p-2 rounded-3" style="color:var(--text)"><span><b>{{ r.patient.name }}</b> <span class="pid">{{ r.patient.code }}</span></span><span>{{ '%.1f'|format(r.probability*100) }}% · {{ r.model_name }}</span></a>{% endfor %}</div>{% endif %}
+<div class="card-x mb-3"><div class="card-head"><h5>Feed confirmed cases back into learning</h5></div>
+  <p class="text-muted">Send your laboratory-confirmed cases to the Dataset Manager. They are validated and de-duplicated like any upload; an administrator approves them before the models learn from them.</p>
+  <div class="d-flex flex-wrap gap-2"><form method="post" action="{{ url_for('accuracy_stage') }}" data-confirm="Send all confirmed cases to the Dataset Manager for review?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-brand"><i class="bi bi-send me-1"></i>Send to Dataset Manager</button></form>
+  <a class="btn-ghost" href="{{ url_for('accuracy_export') }}"><i class="bi bi-download me-1"></i>Export CSV</a></div></div>
+<div class="card-x"><h5>Confirmed predictions</h5><div class="table-wrap"><table class="tbl"><thead><tr><th>Patient</th><th>Predicted</th><th>Probability</th><th>Lab result</th><th>Test</th><th>Confirmed on</th><th></th></tr></thead><tbody>
+{% for r in pg.items %}<tr><td><b>{{ r.patient.name }}</b> <span class="pid">{{ r.patient.code }}</span></td><td>{{ result_pill(r.label, r.uncertain) }}</td><td>{{ '%.1f'|format(r.probability*100) }}%</td><td>{{ conf_pill(r.confirmed_outcome) }}</td><td>{{ r.confirmed_method }}</td><td class="text-muted">{{ r.confirmed_at|dt }}</td>
+<td>{% if r.confirmed_outcome == r.label %}<span class="pill low">Match</span>{% else %}<span class="pill high">Mismatch</span>{% endif %} <a href="{{ url_for('result', pid=r.id) }}"><i class="bi bi-arrow-right-circle"></i></a></td></tr>{% endfor %}</tbody></table></div>{{ pager(pg, 'accuracy') }}</div>
+{% endif %}
+{% endblock %}

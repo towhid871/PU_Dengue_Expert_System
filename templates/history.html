@@ -1,0 +1,35 @@
+{% extends "base.html" %}{% from "_macros.html" import risk_pill, result_pill, prob_cell, pager, sort_th, chip_row, select_f, range_f, conf_pill %}
+{% block title %}History · {{ APP_NAME }}{% endblock %}{% block page_title %}Prediction History{% endblock %}
+{% block content %}
+<div class="card-x">
+<form method="get" data-autosubmit id="filters">
+  <input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="dir" value="{{ dir }}"><input type="hidden" name="per_page" value="{{ pg.per_page }}">
+  <div class="toolbar">
+    <div class="search-box"><i class="bi bi-search"></i><input type="text" name="q" class="form-control" placeholder="Search patient name or Patient ID…" value="{{ request.args.get('q','') }}" autocomplete="off"><kbd>/</kbd></div>
+    <select name="result" class="form-select" style="width:auto" data-auto><option value="">Result: All</option>{% for o in ('Positive','Negative') %}<option {{ 'selected' if request.args.get('result')==o }}>{{ o }}</option>{% endfor %}</select>
+    <select name="risk" class="form-select" style="width:auto" data-auto><option value="">Risk: All</option>{% for o in ('Low','Moderate','High') %}<option {{ 'selected' if request.args.get('risk')==o }}>{{ o }}</option>{% endfor %}</select>
+    <button type="button" class="btn-ghost" data-toggle-panel="#adv"><i class="bi bi-sliders me-1"></i>Filters</button>
+    <a class="btn-soft" href="{{ url_for('history_export', **request.args) }}"><i class="bi bi-download me-1"></i>Export CSV</a>
+  </div>
+  <div class="filter-panel {{ 'show' if adv_active }}" id="adv"><div class="row g-3">
+    {{ select_f('gender','Gender',['Male','Female']) }}
+    <div class="col-6 col-md-3"><label class="form-label">Lab confirmation</label><select name="confirmed" class="form-select"><option value="">Any</option><option value="pending" {{ 'selected' if request.args.get('confirmed')=='pending' }}>Awaiting confirmation</option><option {{ 'selected' if request.args.get('confirmed')=='Positive' }}>Positive</option><option {{ 'selected' if request.args.get('confirmed')=='Negative' }}>Negative</option></select></div>
+    <div class="col-6 col-md-3"><label class="form-label">District</label><select name="district" class="form-select"><option value="">Any</option>{% for div, ds in DIVISIONS.items() %}<optgroup label="{{ div }}">{% for d in ds %}<option {{ 'selected' if request.args.get('district')==d }}>{{ d }}</option>{% endfor %}</optgroup>{% endfor %}</select></div>
+    <div class="col-6 col-md-3"><label class="form-label">Confidence</label><select name="uncertain" class="form-select"><option value="">Any</option><option value="1" {{ 'selected' if request.args.get('uncertain')=='1' }}>Uncertain only</option></select></div>{{ select_f('model','Model',models) }}
+    <div class="col-6 col-md-3"><label class="form-label">From date</label><input type="date" name="date_from" class="form-control" value="{{ request.args.get('date_from','') }}"></div>
+    <div class="col-6 col-md-3"><label class="form-label">To date</label><input type="date" name="date_to" class="form-control" value="{{ request.args.get('date_to','') }}"></div>
+    {{ range_f('age','Age') }}{{ range_f('prob','Probability %') }}{{ range_f('plt','Platelet') }}{{ range_f('wbc','WBC') }}
+    {% for k,l in SYMPTOMS %}<div class="col-6 col-md-2"><label class="form-label">{{ l }}</label><select name="{{ k }}" class="form-select"><option value="">Any</option><option value="1" {{ 'selected' if request.args.get(k)=='1' }}>Yes</option><option value="0" {{ 'selected' if request.args.get(k)=='0' }}>No</option></select></div>{% endfor %}
+    <div class="col-12 d-flex gap-2"><button class="btn btn-brand">Apply filters</button><a href="{{ url_for('history') }}" class="btn-ghost">Reset</a></div></div></div>
+</form>
+{{ chip_row(chips, 'history') }}
+<div class="table-wrap"><table class="tbl"><thead><tr>
+  {{ sort_th('Patient ID','pid','history',sort,dir) }}{{ sort_th('Name','patient','history',sort,dir) }}{{ sort_th('Age','age','history',sort,dir) }}{{ sort_th('Gender','gender','history',sort,dir) }}
+  {{ sort_th('Platelet','platelet','history',sort,dir) }}{{ sort_th('WBC','wbc','history',sort,dir) }}{{ sort_th('Probability','prob','history',sort,dir) }}{{ sort_th('Result','result','history',sort,dir) }}
+  {{ sort_th('Risk','risk','history',sort,dir) }}{{ sort_th('Confirmed','confirmed','history',sort,dir) }}{{ sort_th('Model','model','history',sort,dir) }}{{ sort_th('Date','date','history',sort,dir) }}<th></th></tr></thead><tbody>
+{% for p in pg.items %}<tr><td><span class="pid">{{ p.patient.code }}</span></td><td><a href="{{ url_for('patient', pid=p.patient_id) }}"><b>{{ p.patient.name }}</b></a></td><td>{{ p.age }}</td><td>{{ p.patient.gender }}</td>
+<td>{{ '{:,.0f}'.format(p.platelet or 0) }}</td><td>{{ '{:,.0f}'.format(p.wbc or 0) }}</td><td>{{ prob_cell(p.probability, p.risk) }}</td><td>{{ result_pill(p.label, p.uncertain) }}</td><td>{{ risk_pill(p.risk) }}</td>
+<td>{{ conf_pill(p.confirmed_outcome) }}</td><td class="text-muted">{{ p.model_name }}</td><td class="text-muted" style="white-space:nowrap">{{ p.created_at|dt('%d %b %Y, %I:%M %p') }}</td><td><a href="{{ url_for('result', pid=p.id) }}" title="Details"><i class="bi bi-arrow-right-circle fs-5"></i></a></td></tr>
+{% else %}<tr><td colspan="13"><div class="empty"><i class="bi bi-search"></i>No predictions match your filters.</div></td></tr>{% endfor %}</tbody></table></div>
+{{ pager(pg, 'history') }}</div>
+{% endblock %}

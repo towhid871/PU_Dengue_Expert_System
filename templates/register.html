@@ -1,0 +1,10 @@
+{% extends "auth_base.html" %}{% block title %}Register · {{ APP_NAME }}{% endblock %}{% block content %}
+<div class="card-x"><h3 class="mb-1">Doctor registration</h3><p class="text-muted mb-4">Create your account to use the expert system.</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="mb-3"><label class="form-label">Full name</label><input name="full_name" class="form-control" required></div>
+<div class="mb-3"><label class="form-label">Email</label><input type="email" name="email" class="form-control" required></div>
+<div class="mb-3"><label class="form-label">Medical registration no. (optional)</label><input name="bmdc_no" class="form-control"></div>
+<div class="row g-3 mb-4"><div class="col"><label class="form-label">Password (min 8)</label><input type="password" name="password" minlength="8" class="form-control" required></div>
+<div class="col"><label class="form-label">Confirm</label><input type="password" name="confirm" class="form-control" required></div></div>
+<button class="btn btn-brand w-100 py-2">Create account</button></form>
+<p class="mt-4 mb-0 text-center text-muted">Already registered? <a href="{{ url_for('login') }}">Sign in</a></p></div>{% endblock %}

@@ -1,0 +1,54 @@
+{% macro risk_pill(r) %}<span class="pill {{ r|lower }}"><i class="bi bi-circle-fill" style="font-size:.5rem"></i>{{ r }}</span>{% endmacro %}
+{% macro result_pill(l, u=0) %}{% if u %}<span class="pill moderate" title="Low confidence: models disagree or lab values conflict"><i class="bi bi-question-circle-fill"></i>Uncertain</span>{% else %}<span class="pill {{ 'pos' if l=='Positive' else 'neg' }}">{{ l }}</span>{% endif %}{% endmacro %}
+{% macro prob_cell(p, risk) %}<span class="prob-bar"><span style="width:{{ (p*100)|round(0) }}%;background:{{ RISK_COLOR[risk] }}"></span></span><b>{{ '%.1f'|format(p*100) }}%</b>{% endmacro %}
+
+{% macro pager(pg, endpoint, view_args={}) %}
+{% set args = request.args.to_dict() %}{% set _ = args.pop('page', None) %}
+{% set base = dict(view_args) %}{% set _ = base.update(args) %}
+<div class="pager-wrap">
+  <div class="pager-info">{% if pg.total %}Showing {{ (pg.page-1)*pg.per_page+1 }}–{{ [pg.page*pg.per_page, pg.total]|min }} of {{ pg.total }} records{% else %}No records{% endif %}</div>
+  <div class="d-flex flex-wrap align-items-center gap-3">
+    <div class="per-page">Rows
+      {% for n in (10,25,50) %}{% set pa = dict(base) %}{% set _ = pa.update({'per_page': n}) %}<a href="{{ url_for(endpoint, **pa) }}" class="{{ 'on' if pg.per_page==n }}">{{ n }}</a>{% endfor %}</div>
+    {% if pg.pages > 1 %}
+    <nav class="pager" aria-label="Pagination">
+      {% set a1 = dict(base) %}{% set _ = a1.update({'page': 1}) %}
+      <a class="pg-btn {{ 'disabled' if not pg.has_prev }}" href="{{ url_for(endpoint, **a1) }}" title="First"><i class="bi bi-chevron-double-left"></i></a>
+      {% set a2 = dict(base) %}{% set _ = a2.update({'page': pg.prev_num or 1}) %}
+      <a class="pg-btn {{ 'disabled' if not pg.has_prev }}" href="{{ url_for(endpoint, **a2) }}" title="Previous"><i class="bi bi-chevron-left"></i></a>
+      {% for n in pg.iter_pages(left_edge=1, left_current=1, right_current=2, right_edge=1) %}
+        {% if n %}{% set an = dict(base) %}{% set _ = an.update({'page': n}) %}<a class="pg-btn {{ 'active' if n==pg.page }}" href="{{ url_for(endpoint, **an) }}">{{ n }}</a>
+        {% else %}<span class="pg-gap">…</span>{% endif %}
+      {% endfor %}
+      {% set a3 = dict(base) %}{% set _ = a3.update({'page': pg.next_num or pg.pages}) %}
+      <a class="pg-btn {{ 'disabled' if not pg.has_next }}" href="{{ url_for(endpoint, **a3) }}" title="Next"><i class="bi bi-chevron-right"></i></a>
+      {% set a4 = dict(base) %}{% set _ = a4.update({'page': pg.pages}) %}
+      <a class="pg-btn {{ 'disabled' if not pg.has_next }}" href="{{ url_for(endpoint, **a4) }}" title="Last"><i class="bi bi-chevron-double-right"></i></a>
+    </nav>{% endif %}
+  </div>
+</div>
+{% endmacro %}
+
+{% macro sort_th(label, key, endpoint, sort, dir) %}
+{% set args = request.args.to_dict() %}{% set _ = args.update({'sort': key, 'dir': ('asc' if (sort==key and dir=='desc') else 'desc'), 'page': 1}) %}
+<th><a href="{{ url_for(endpoint, **args) }}" class="{{ 'on' if sort==key }}">{{ label }}<i class="bi {{ ('bi-arrow-down' if dir=='desc' else 'bi-arrow-up') if sort==key else 'bi-arrow-down-up' }}" style="font-size:.7rem;opacity:{{ 1 if sort==key else 0.35 }}"></i></a></th>
+{% endmacro %}
+
+{% macro chip_row(chips, endpoint) %}
+{% if chips %}<div class="chips">
+  {% for c in chips %}<span class="chip">{{ c.label }}: {{ c.value }}<a href="{{ url_for(endpoint, **c.rest) }}" title="Remove"><i class="bi bi-x"></i></a></span>{% endfor %}
+  <a class="chip" style="background:transparent;border:1px solid var(--border);color:var(--muted)" href="{{ url_for(endpoint) }}">Clear all</a>
+</div>{% endif %}
+{% endmacro %}
+
+{% macro select_f(name, label, options) %}
+<div class="col-6 col-md-3"><label class="form-label">{{ label }}</label>
+<select name="{{ name }}" class="form-select"><option value="">Any</option>{% for o in options %}<option value="{{ o }}" {{ 'selected' if request.args.get(name)==o }}>{{ o }}</option>{% endfor %}</select></div>
+{% endmacro %}
+{% macro range_f(key, label) %}
+<div class="col-6 col-md-3"><label class="form-label">{{ label }}</label>
+<div class="input-group"><input type="number" step="any" name="{{ key }}_min" class="form-control" placeholder="Min" value="{{ request.args.get(key~'_min','') }}"><input type="number" step="any" name="{{ key }}_max" class="form-control" placeholder="Max" value="{{ request.args.get(key~'_max','') }}"></div></div>
+{% endmacro %}
+
+{% macro alert_list(alerts) %}{% for a in alerts %}<div class="alert-x {{ a.level }}"><i class="bi {{ 'bi-exclamation-octagon-fill' if a.level=='critical' else ('bi-exclamation-triangle-fill' if a.level=='warning' else 'bi-info-circle-fill') }}"></i><span>{{ a.text }}</span></div>{% endfor %}{% endmacro %}
+{% macro conf_pill(c) %}{% if c %}<span class="pill {{ 'pos' if c=='Positive' else 'neg' }}">{{ c }}</span>{% else %}<span class="text-muted">—</span>{% endif %}{% endmacro %}

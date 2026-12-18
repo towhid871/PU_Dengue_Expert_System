@@ -1,0 +1,87 @@
+{% extends "base.html" %}{% from "_macros.html" import risk_pill, result_pill, prob_cell, alert_list %}
+{% block title %}Dr. Dashboard · {{ APP_NAME }}{% endblock %}{% block page_title %}Dr. Dashboard{% endblock %}
+{% block content %}
+<div class="hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+  <div><h2>Hello, Dr. {{ (current_user.full_name|strip_dr).split()[0] }} 👋</h2><p>Active model: <b data-active-model>{{ active }}</b> · {{ learn.stats.rows }} training records · v{{ learn.reg.version }}</p></div>
+  <a href="{{ url_for('predict') }}" class="btn btn-light fw-bold px-4 py-2" style="border-radius:12px"><i class="bi bi-plus-lg me-1"></i>New prediction</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-sm-6 col-xl-3"><div class="card-x stat"><div class="ico g-brand"><i class="bi bi-people-fill"></i></div><div><div class="lbl">Total patients</div><div class="val">{{ patients }}</div><div class="sub">{{ total }} prediction{{ '' if total==1 else 's' }} made</div></div></div></div>
+  <div class="col-12 col-sm-6 col-xl-3"><div class="card-x stat"><div class="ico g-pos"><i class="bi bi-bug-fill"></i></div><div><div class="lbl">Positive predictions</div><div class="val">{{ pos }} <small style="font-size:1rem;color:var(--pos)">{{ pos_pct }}%</small></div><div class="sub">of all predictions</div></div></div></div>
+  <div class="col-12 col-sm-6 col-xl-3"><div class="card-x stat"><div class="ico g-neg"><i class="bi bi-shield-check"></i></div><div><div class="lbl">Negative predictions</div><div class="val">{{ neg }} <small style="font-size:1rem;color:var(--neg)">{{ neg_pct }}%</small></div><div class="sub">of all predictions</div></div></div></div>
+  <div class="col-12 col-sm-6 col-xl-3"><div class="card-x stat"><div class="ico g-model"><i class="bi bi-cpu-fill"></i></div><div><div class="lbl">Model selection</div><div class="val" style="font-size:1.25rem" data-active-model>{{ active }}</div><div class="sub">choose below ↓</div></div></div></div>
+</div>
+
+<div class="card-x mb-4">
+  <div class="card-head"><div><h5><i class="bi bi-diagram-3 me-2" style="color:var(--brand)"></i>Model selection</h5><small class="text-muted">All models are trained on the same data. Your predictions use the selected one.</small></div></div>
+  <div class="row g-3">
+  {% for c in cards %}<div class="col-md-6 col-xl-3"><div class="model-card {{ 'active' if c.name==active }} {{ 'off' if not c.available }}" data-model="{{ c.name }}">
+    <span class="tick"><i class="bi bi-check-lg"></i></span>
+    <div class="fw-bold mb-1">{{ c.name }} {% if c.recommended %}<span class="pill info ms-1"><i class="bi bi-star-fill"></i>Recommended</span>{% endif %}</div>
+    <div class="text-muted" style="font-size:.82rem;min-height:38px">{{ c.info }}</div>
+    {% if c.available %}<div class="mini">
+      <div><b>{{ '%.1f'|format(c.test.recall_sensitivity*100) }}%</b><span>Sensitivity</span></div>
+      <div><b>{{ '%.1f'|format(c.test.specificity*100) }}%</b><span>Specificity</span></div>
+      <div><b>{{ '%.3f'|format(c.test.roc_auc) }}</b><span>AUC</span></div></div>
+    <div class="text-muted mt-2" style="font-size:.74rem">Brier {{ '%.4f'|format(c.test.brier) }} · threshold {{ c.threshold }} · hold-out test</div>
+    {% else %}<div class="pill gray mt-3">Not installed</div>{% endif %}
+  </div></div>{% endfor %}</div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-8"><div class="card-x h-100"><div class="card-head"><h5>Predictions · last 14 days</h5>
+    <div class="legend"><span><i style="background:#ef4444"></i>Positive</span><span><i style="background:#10b981"></i>Negative</span></div></div>
+    {{ bars_svg(days) }}</div></div>
+  <div class="col-lg-4"><div class="card-x h-100"><h5>Risk distribution</h5>
+    <div class="d-flex align-items-center gap-4 flex-wrap justify-content-center">
+      {{ donut_svg([('Low',risk.Low,'#10b981'),('Moderate',risk.Moderate,'#f59e0b'),('High',risk.High,'#ef4444')], total) }}
+      <div class="legend flex-column">{% for r in ('Low','Moderate','High') %}<span><i style="background:{{ RISK_COLOR[r] }}"></i>{{ r }}: <b class="text-body">{{ risk[r] }}</b></span>{% endfor %}</div></div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-8"><div class="card-x"><div class="card-head"><h5>Recent predictions</h5><a href="{{ url_for('history') }}" class="btn-soft">View all</a></div>
+    <div class="table-wrap"><table class="tbl"><thead><tr><th>Patient ID</th><th>Name</th><th>Probability</th><th>Result</th><th>Risk</th><th>When</th><th></th></tr></thead><tbody>
+    {% for p in recent %}<tr><td><span class="pid">{{ p.patient.code }}</span></td><td>{{ p.patient.name }}</td><td>{{ prob_cell(p.probability, p.risk) }}</td><td>{{ result_pill(p.label, p.uncertain) }}</td><td>{{ risk_pill(p.risk) }}</td><td class="text-muted">{{ p.created_at|dt('%d %b, %I:%M %p') }}</td><td><a href="{{ url_for('result', pid=p.id) }}"><i class="bi bi-arrow-right-circle"></i></a></td></tr>
+    {% else %}<tr><td colspan="7"><div class="empty"><i class="bi bi-inbox"></i>No predictions yet. Make your first one!</div></td></tr>{% endfor %}</tbody></table></div></div></div>
+  <div class="col-lg-4"><div class="card-x h-100"><h5><i class="bi bi-exclamation-triangle-fill me-2" style="color:var(--pos)"></i>High-risk alerts</h5>
+    {% for p in alerts %}<a href="{{ url_for('result', pid=p.id) }}" class="d-flex justify-content-between align-items-center p-3 mb-2 rounded-3" style="background:color-mix(in srgb,var(--pos) 8%,transparent);color:var(--text)">
+      <div><b>{{ p.patient.name }}</b><br><span class="pid">{{ p.patient.code }}</span></div><b style="color:var(--pos)">{{ '%.0f'|format(p.probability*100) }}%</b></a>
+    {% else %}<div class="empty"><i class="bi bi-emoji-smile"></i>No high-risk cases.</div>{% endfor %}</div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-7"><div class="card-x h-100"><div class="card-head"><h5><i class="bi bi-droplet-half me-2" style="color:var(--pos)"></i>Platelet trend alerts</h5><small class="text-muted">last 14 days</small></div>
+    {% for x in plt_alerts %}<div class="mb-3"><a href="{{ url_for('patient', pid=x.patient.id) }}" class="fw-bold">{{ x.patient.name }}</a> <span class="pid">{{ x.patient.code }}</span>{{ alert_list(x.alerts) }}</div>
+    {% else %}<div class="empty"><i class="bi bi-check2-circle"></i>No platelet alerts. Falling counts or values below 100,000/µL will appear here.</div>{% endfor %}</div></div>
+  <div class="col-lg-5"><div class="card-x h-100"><div class="card-head"><h5><i class="bi bi-bullseye me-2" style="color:var(--brand)"></i>Live accuracy</h5><a href="{{ url_for('accuracy') }}" class="btn-soft">Details</a></div>
+    {% if acc.n %}<div class="kv mb-2"><div><span>Confirmed cases</span><b>{{ acc.n }}</b></div><div><span>Accuracy</span><b>{{ acc.accuracy }}%</b></div>
+      <div><span>Sensitivity</span><b>{{ acc.sensitivity if acc.sensitivity is not none else '—' }}{{ '%' if acc.sensitivity is not none }}</b></div><div><span>Missed (FN)</span><b style="color:{{ 'var(--pos)' if acc.fn else 'inherit' }}">{{ acc.fn }}</b></div></div>
+    {% else %}<div class="empty"><i class="bi bi-patch-check"></i>No confirmed results yet. Record the NS1 / IgM / PCR result on a prediction to measure real accuracy.</div>{% endif %}
+    {% if acc.pending %}<a class="small" href="{{ url_for('history', confirmed='pending') }}">{{ acc.pending }} prediction(s) awaiting laboratory confirmation →</a>{% endif %}</div></div>
+</div>
+
+<div class="card-x">
+  <div class="card-head"><div><h5><i class="bi bi-arrow-repeat me-2" style="color:var(--brand)"></i>Learning &amp; dataset</h5><small class="text-muted">Models learn from the training dataset. New data is added in Dataset Manager, then learning is updated here.</small></div>
+    <a href="{{ url_for('datasets') }}" class="btn-ghost"><i class="bi bi-upload me-1"></i>Import data</a></div>
+  <div class="kv mb-3">
+    <div><span>Training records</span><b>{{ learn.stats.rows }}</b></div>
+    <div><span>Positive / Negative</span><b>{{ learn.stats.positives }} / {{ learn.stats.negatives }}</b></div>
+    <div><span>Added from uploads</span><b>{{ learn.stats.from_uploads }}</b></div>
+    <div><span>Models trained on</span><b>{{ learn.reg.dataset.rows }} records</b></div>
+    <div><span>Last trained</span><b>{{ learn.reg.trained_at[:16].replace('T',' ') }}</b></div></div>
+  {% if learn.pending %}<div class="pill moderate mb-3"><i class="bi bi-exclamation-circle"></i>Dataset changed since last training ({{ '%+d'|format(learn.delta) }} records) — update learning to use it</div>
+  {% else %}<div class="pill low mb-3"><i class="bi bi-check-circle"></i>Models are up to date with the dataset</div>{% endif %}
+  {% if current_user.is_admin %}<div class="d-flex flex-wrap gap-2">
+    <button class="btn btn-brand" data-learn="retrain"><i class="bi bi-lightning-charge-fill me-1"></i>Update Learning{% if learn.pending %} ({{ '%+d'|format(learn.delta) }}){% endif %}</button>
+    <button class="btn-danger-soft" data-learn="reset" data-confirm="Reset the training dataset to the ORIGINAL dataset and retrain? All imported records will be removed from learning.">Reset to Original Dataset</button></div>
+  {% else %}<small class="text-muted">Only the administrator can retrain or reset. You can still upload data for review.</small>{% endif %}
+</div>
+{% endblock %}
+{% block overlays %}
+<div class="overlay" id="learn-overlay" data-running="{{ '1' if learn.status.state=='running' else '0' }}"><div class="box">
+  <div class="d-flex align-items-center gap-3 mb-3"><div class="spinner-border text-primary" id="learn-spin"></div><h5 class="m-0" id="learn-title">Updating learning</h5></div>
+  <div class="progress-x mb-2"><span id="learn-bar" style="width:2%"></span></div>
+  <div class="text-muted" id="learn-stage">Starting...</div><div class="mt-2" id="learn-msg" style="font-size:.88rem"></div>
+  <button class="btn btn-brand mt-3" id="learn-done" style="display:none">Continue</button></div></div>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}{% from "_macros.html" import pager %}
+{% block title %}Dataset Manager · {{ APP_NAME }}{% endblock %}{% block page_title %}Dataset Manager{% endblock %}
+{% block content %}
+<div class="row g-3 mb-3">
+<div class="col-lg-7"><div class="card-x h-100"><h5><i class="bi bi-cloud-arrow-up me-2" style="color:var(--brand)"></i>Import data (CSV / Excel)</h5>
+  <form method="post" action="{{ url_for('dataset_upload') }}" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="dropzone"><input type="file" name="file" accept=".csv,.xlsx" hidden><i class="bi bi-file-earmark-spreadsheet"></i>
+      <div class="fw-bold mt-2">Drop a file here or click to browse</div><div class="text-muted small" id="fname">.csv or .xlsx · max 10 MB</div></div>
+    <div class="mt-3 d-flex flex-wrap gap-2 align-items-center"><a class="btn-soft" href="{{ url_for('dataset_template', ext='csv') }}"><i class="bi bi-filetype-csv me-1"></i>Download CSV template</a>
+      <a class="btn-soft" href="{{ url_for('dataset_template', ext='xlsx') }}"><i class="bi bi-file-earmark-excel me-1"></i>Excel template</a>
+      <a href="#format" class="small">See required format ↓</a></div>
+    <button class="btn btn-brand mt-3" id="upload-btn" disabled><i class="bi bi-search me-1"></i>Upload &amp; validate</button></form>
+  <div class="text-muted small mt-3"><i class="bi bi-shield-check me-1"></i>Uploads are validated, de-duplicated and tested against the current models first. Nothing changes the models until an administrator merges the data and clicks <b>Update Learning</b>.</div></div></div>
+<div class="col-lg-5"><div class="card-x h-100"><h5><i class="bi bi-database me-2" style="color:var(--brand)"></i>Current learning</h5>
+  <div class="kv mb-3"><div><span>Training records</span><b>{{ learn.stats.rows }}</b></div><div><span>Pos / Neg</span><b>{{ learn.stats.positives }} / {{ learn.stats.negatives }}</b></div>
+  <div><span>From uploads</span><b>{{ learn.stats.from_uploads }}</b></div><div><span>Active version</span><b style="font-size:.82rem">{{ learn.reg.version }}</b></div></div>
+  {% if learn.pending %}<div class="pill moderate mb-3"><i class="bi bi-exclamation-circle"></i>Pending: {{ '%+d'|format(learn.delta) }} records not yet learned</div>{% else %}<div class="pill low mb-3"><i class="bi bi-check-circle"></i>Models up to date</div>{% endif %}
+  {% if current_user.is_admin %}<div class="d-flex flex-wrap gap-2">
+    <button class="btn btn-brand" data-learn="retrain"><i class="bi bi-lightning-charge-fill me-1"></i>Update Learning</button>
+    {% if learn.archives %}<button class="btn-ghost" data-learn="rollback" data-confirm="Switch back to the previous model version?"><i class="bi bi-arrow-counterclockwise me-1"></i>Rollback</button>{% endif %}
+    <button class="btn-danger-soft" data-learn="reset" data-confirm="Reset to the ORIGINAL dataset and retrain?">Reset</button></div>{% endif %}
+  {% if learn.archives %}<div class="mt-3 small text-muted fw-bold text-uppercase">Previous versions</div>
+  {% for a in learn.archives %}<div class="small text-muted">{{ a.version }} · {{ a.rows }} records · {{ a.recommended }}</div>{% endfor %}{% endif %}</div></div></div>
+<div class="card-x mb-3" id="format"><div class="card-head"><div><h5><i class="bi bi-table me-2" style="color:var(--brand)"></i>Required file format</h5>
+  <small class="text-muted">One row per patient. The first row must be the column headers, exactly like the example below. The 4 example rows are samples only: delete them and add your real data.</small></div></div>
+  <div class="sheet mb-3"><table><thead><tr><th></th>{% for c in example_cols %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>
+    {% for r in example_rows %}<tr><td class="rn">{{ loop.index + 1 }}</td>{% for v in r %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+  <div class="table-wrap mb-3"><table class="tbl"><thead><tr><th>Column header</th><th>Required</th><th>Meaning</th><th>Allowed values</th><th>Example</th></tr></thead><tbody>
+    {% for g in guide %}<tr><td><span class="pid">{{ g.name }}</span></td><td>{% if g.required %}<span class="pill pos">Required</span>{% else %}<span class="pill gray">Optional</span>{% endif %}</td><td>{{ g.meaning }}</td><td class="text-muted">{{ g.allowed }}</td><td><b>{{ g.example }}</b></td></tr>{% endfor %}</tbody></table></div>
+  <div class="row g-3 small"><div class="col-md-6"><div class="warn-list"><li><i class="bi bi-lightbulb-fill"></i><span>Outcome must be the confirmed diagnosis (NS1 / IgM / PCR result), never the model's prediction. Wrong labels teach the models wrong patterns.</span></li>
+    <li><i class="bi bi-lightbulb-fill"></i><span>Units: Platelet and WBC are per µL (e.g. 85000, not 85).</span></li></div></div>
+    <div class="col-md-6"><div class="warn-list"><li><i class="bi bi-lightbulb-fill"></i><span>If Fever = No, Duration_of_Fever must be 0; if Fever = Yes, it must be 1 or more.</span></li>
+    <li><i class="bi bi-lightbulb-fill"></i><span>Column order does not matter and common names work (e.g. Sex, Platelets). Extra columns are ignored. Max 10 MB, .csv or .xlsx.</span></li></div></div></div></div>
+<div class="card-x"><h5>Upload history</h5><div class="table-wrap"><table class="tbl"><thead><tr><th>#</th><th>File</th><th>By</th><th>Rows</th><th>Valid</th><th>Invalid</th><th>Duplicates</th><th>New</th><th>Status</th><th>Uploaded</th><th></th></tr></thead><tbody>
+{% for u in pg.items %}<tr><td>{{ u.id }}</td><td><b>{{ u.filename }}</b></td><td>Dr. {{ u.doctor.full_name|strip_dr }}</td><td>{{ u.rows_total }}</td><td>{{ u.rows_valid }}</td><td>{{ u.rows_invalid }}</td><td>{{ u.rows_duplicate }}</td><td>{{ u.rows_new }}</td>
+<td><span class="pill {{ {'staged':'info','merged':'low','discarded':'gray','reverted':'moderate'}[u.status] }}">{{ u.status|capitalize }}</span></td><td class="text-muted">{{ u.uploaded_at|dt('%d %b %Y, %I:%M %p') }}</td><td><a href="{{ url_for('dataset_preview', uid=u.id) }}">Details</a></td></tr>
+{% else %}<tr><td colspan="11"><div class="empty"><i class="bi bi-cloud"></i>No uploads yet.</div></td></tr>{% endfor %}</tbody></table></div>{{ pager(pg, 'datasets') }}</div>
+{% endblock %}
+{% block overlays %}
+<div class="overlay" id="learn-overlay" data-running="{{ '1' if learn.status.state=='running' else '0' }}"><div class="box">
+  <div class="d-flex align-items-center gap-3 mb-3"><div class="spinner-border text-primary" id="learn-spin"></div><h5 class="m-0" id="learn-title">Updating learning</h5></div>
+  <div class="progress-x mb-2"><span id="learn-bar" style="width:2%"></span></div><div class="text-muted" id="learn-stage">Starting...</div><div class="mt-2" id="learn-msg" style="font-size:.88rem"></div>
+  <button class="btn btn-brand mt-3" id="learn-done" style="display:none">Continue</button></div></div>{% endblock %}

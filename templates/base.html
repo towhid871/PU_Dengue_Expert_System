@@ -1,0 +1,37 @@
+{% from "_macros.html" import risk_pill %}
+<!doctype html><html lang="{{ lang }}"><head>{% include "_head.html" %}<title>{% block title %}{{ APP_NAME }}{% endblock %}</title></head>
+<body>
+{% set ep = request.endpoint %}
+<aside class="sidebar" id="sidebar">
+  <div class="brand"><div class="logo">PU</div><div><b>Dengue Expert System</b><small>{{ UNIVERSITY }}</small></div></div>
+  <nav class="nav-x">
+    <a href="{{ url_for('dashboard') }}" class="{{ 'active' if ep=='dashboard' }}"><i class="bi bi-speedometer2"></i>Dr. Dashboard</a>
+    <a href="{{ url_for('predict') }}" class="{{ 'active' if ep in ('predict','result') }}"><i class="bi bi-clipboard2-pulse"></i>New Prediction</a>
+    <a href="{{ url_for('patients') }}" class="{{ 'active' if ep in ('patients','patient') }}"><i class="bi bi-people"></i>Patients</a>
+    <a href="{{ url_for('history') }}" class="{{ 'active' if ep=='history' }}"><i class="bi bi-clock-history"></i>Prediction History</a>
+    <div class="nav-label">Insights</div>
+    <a href="{{ url_for('accuracy') }}" class="{{ 'active' if ep=='accuracy' }}"><i class="bi bi-bullseye"></i>Live Accuracy</a>
+    <a href="{{ url_for('surveillance') }}" class="{{ 'active' if ep=='surveillance' }}"><i class="bi bi-geo-alt"></i>Surveillance</a>
+    <div class="nav-label">Learning</div>
+    <a href="{{ url_for('datasets') }}" class="{{ 'active' if ep in ('datasets','dataset_preview') }}"><i class="bi bi-database-gear"></i>Dataset Manager</a>
+  </nav>
+  <div class="side-foot"><i class="bi bi-shield-check me-1"></i> Clinical decision-support only. Always confirm with NS1 / IgM and clinical judgement.</div>
+</aside>
+<div class="main">
+  <header class="topbar">
+    <button class="icon-btn d-lg-none" data-sidebar-toggle aria-label="Menu"><i class="bi bi-list"></i></button>
+    <h1>{% block page_title %}{% endblock %}</h1>
+    <div class="ms-auto d-flex align-items-center gap-2">
+      <a class="icon-btn" style="width:auto;padding:0 12px;font-weight:700;text-decoration:none" href="{{ url_for('set_lang', code=('en' if lang=='bn' else 'bn')) }}" title="Language">{{ 'English' if lang=='bn' else 'বাংলা' }}</a>
+      <button class="icon-btn" data-theme-toggle title="Toggle dark mode"><i class="bi bi-circle-half"></i></button>
+      <div class="user-chip"><div class="avatar">{{ (current_user.full_name|strip_dr)[:1]|upper }}</div><div class="d-none d-md-block lh-1"><b style="font-size:.85rem">Dr. {{ current_user.full_name|strip_dr }}</b><br><small class="text-muted">{{ 'Administrator' if current_user.is_admin else 'Doctor' }}</small></div></div>
+      <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-btn" title="Logout"><i class="bi bi-box-arrow-right"></i></button></form>
+    </div>
+  </header>
+  <div class="toast-x">{% for cat,msg in get_flashed_messages(with_categories=true) %}<div class="t {{ cat }}">{{ msg }}</div>{% endfor %}</div>
+  <main class="content">{% block content %}{% endblock %}</main>
+</div>
+{% block overlays %}{% endblock %}
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body></html>
