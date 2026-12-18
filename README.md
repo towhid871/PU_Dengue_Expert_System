@@ -3,6 +3,12 @@
 Flask + scikit-learn (Random Forest / Logistic Regression / XGBoost) + Bootstrap. Decision-support only;
 not a replacement for clinical diagnosis or laboratory confirmation.
 
+**Prepared by: Behalf of Presidency University. **
+1. Md Towhidul Islam. (ID: 222 188 038)
+Email: mdtowhidulislam871@gmail.com
+2. Azizul Islam
+Email: azizulislamch@gmail.com
+
 ## Setup
 ```bash
 pip install -r requirements.txt
