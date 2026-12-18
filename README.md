@@ -6,7 +6,7 @@ not a replacement for clinical diagnosis or laboratory confirmation.
 Prepared by: Behalf of Presidency University, Dhaka, Bangladesh
 1. Md Towhidul Islam. (ID: 222 188 038)
 Email: mdtowhidulislam871@gmail.com
-2. Azizul Islam
+2. Azizul Islam (ID: 222 148 038)
 Email: azizulislamch@gmail.com
 
 ## Setup
